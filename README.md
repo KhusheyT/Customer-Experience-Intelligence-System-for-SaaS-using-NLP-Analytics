@@ -1,290 +1,71 @@
-\# RavenStack: Synthetic SaaS Dataset (Multi-Table)
+## 🚀 Overview
 
+Retention is the lifeblood of SaaS. This project provides a sophisticated pipeline to:
+1.  **Quantify Sentiment**: Use Deep Learning (BERT) to convert messy support ticket text into a numerical "Risk Score."
+2.  **Predict Churn**: Combine behavioral metrics (Response times, Revenue, Ticket load) with sentiment to identify at-risk customers.
+3.  **Prescribe Action**: Provide AI-driven recommendations and "What-If" analysis to help Customer Success teams intervene effectively.
 
+## 🏗️ System Architecture
 
-\*\*Author:\*\* River @ Rivalytics  
+The project is divided into four main layers:
 
-\*\*Credit Requirement:\*\* You may use or remix this dataset for educational or portfolio purposes, but please credit the original author.  
+* **Data Engineering (`datapreprocessing.py`)**: Cleans raw CSV exports and aggregates data at the `account_id` level.
+* **NLP Intelligence (`bertfeaturegen.py` & `nlp_layer.py`)**: 
+    * Fine-tunes a **BERT** model to detect churn signals in text.
+    * Utilizes **VADER** for sentiment polarity and rule-based intent detection.
+* **Machine Learning (`mlmodel.py`)**: 
+    * Features engineered: *Ticket Intensity* and *Response Delay Ratio*.
+    * Uses **SMOTE** to handle class imbalance (churners are typically the minority).
+    * Model: **XGBoost Classifier** with optimized thresholds for high recall.
+* **Dashboard (`app.py`)**: A **Streamlit** application for real-time inference and sensitivity analysis.
 
-\*\*Blog:\*\* \[Building a Dataset Generator App Journey](https://rivalytics.medium.com)  
+## 🛠️ Tech Stack
 
-\*\*License:\*\* MIT-like (fully synthetic, no PII)  
+* **Core**: Python 3.x
+* **Deep Learning**: PyTorch, HuggingFace Transformers (BERT)
+* **Machine Learning**: XGBoost, Scikit-learn, Imbalanced-learn (SMOTE)
+* **Frontend**: Streamlit
+* **Data Science**: Pandas, NumPy, Joblib
 
-\*\*Refresh Interval:\*\* Monthly  
+## 📂 File-Wise Technical Deep Dive
 
-\*\*Complexity:\*\* Capstone-level (multi-table, event-driven, time-sensitive)  
-
-\*\*Data Format:\*\* CSV  
-
-\*\*Row Volume:\*\*
-
-\- accounts – 500
-
-\- subscriptions – 5,000
-
-\- feature\_usage – 25,000
-
-\- support\_tickets – 2,000
-
-\- churn\_events – 600
-
-
-
----
-
-
-
-\## Scenario
-
-
-
-You're investigating RavenStack, a stealth-mode SaaS startup delivering AI-driven team tools. The product was secretly piloted with coding bootcamp graduates, and every sign-up, feature use, support ticket, and churn was captured. Now, you're tasked with discovering what drove conversions, support load, and churn patterns before their public launch.
-
-
+### 1. `datapreprocessing.py` — The ETL Pipeline
+This script serves as the **Extract, Transform, Load (ETL)** engine. It handles the structural conversion of raw SaaS logs into a machine-learning-ready format.
+* **Data Aggregation**: Merges disparate CSV files (Accounts, Subscriptions, Tickets, Churn, and Usage) into a single customer-centric dataset.
+* **Text Processing**: Aggregates all historical support ticket text into a single string per account, delimited by `|`.
+* **Metric Calculation**: Computes high-level behavioral features like `avg_resolution_time` and `avg_revenue` (MRR).
 
 ---
 
-
-
-\## How This Dataset Was Generated
-
-
-
-\- Scripted in Python using pandas, numpy, and uuid
-
-\- Temporal logic: Validated date ranges (e.g., signup ≤ subscription ≤ churn)
-
-\- Statistical realism: Exponential and Poisson distributions for seats, usage, and durations
-
-\- Primary \& foreign keys: All tables link properly; no orphans
-
-\- Edge cases: Mid-cycle plan changes, null fields, reactivations, duplicate referrals, beta feature spikes
-
-\- Nulls included: Satisfaction scores, feature usage, churn feedback
-
-\- Fully synthetic: All names, domains, feedback, and data are generated
-
-
+### 2. `bertfeaturegen.py` — Deep Learning NLP
+This module utilizes a fine-tuned **BERT (Bidirectional Encoder Representations from Transformers)** model to quantify qualitative feedback.
+* **Model Selection**: Leverages `bert-base-uncased` to classify text into churn-indicative or non-churn-indicative categories.
+* **Probability Generation**: Instead of binary labels, it produces a `bert_score` (a probability float), which serves as a high-signal feature for the final model.
+* **Training Logic**: Implements a PyTorch-based training loop with an `AdamW` optimizer and a custom `DatasetClass` for tokenization.
 
 ---
 
-
-
-\## Table Relationships
-
-
-
-accounts (PK: account\_id)
-
-│
-
-├── subscriptions (FK → accounts.account\_id)
-
-│ └── feature\_usage (FK → subscriptions.subscription\_id)
-
-│
-
-├── support\_tickets (FK → accounts.account\_id)
-
-└── churn\_events (FK → accounts.account\_id)
-
-
-
-pgsql
-
-Copy
-
-Edit
-
-
-
-All account\_id and subscription\_id links are referentially complete.
-
-
+### 3. `nlp_layer.py` — Hybrid Sentiment & Intent
+A secondary NLP module that adds rule-based and vector-based signals to the feature set.
+* **VADER Sentiment**: Uses the NLTK `SentimentIntensityAnalyzer` to generate a "compound" score for every customer's aggregated feedback.
+* **Intent Detection**: A keyword-based heuristic engine that tags text with specific categories such as `pricing_issue`, `technical_issue`, or `feature_request`.
+* **BERT Embeddings**: Uses `SentenceTransformer` (`all-MiniLM-L6-v2`) to generate 384-dimensional dense vectors representing the semantic meaning of customer feedback.
 
 ---
 
-
-
-\## Table Schemas
-
-
-
-\### accounts.csv
-
-| Column         | Type       | Description                                |
-
-|----------------|------------|--------------------------------------------|
-
-| account\_id     | ID         | Unique customer (primary key)              |
-
-| account\_name   | string     | Fictional company name                     |
-
-| industry       | categorical| SaaS vertical (e.g., DevTools, EdTech)     |
-
-| country        | string     | ISO-2 country code                         |
-
-| signup\_date    | date       | Account creation date                      |
-
-| referral\_source| categorical| organic, ads, event, partner, other        |
-
-| plan\_tier      | categorical| Initial plan (Basic, Pro, Enterprise)      |
-
-| seats          | integer    | Licensed user count                        |
-
-| is\_trial       | boolean    | Currently trialing                         |
-
-| churn\_flag     | boolean    | Churned at any point                       |
-
-
-
-\### subscriptions.csv
-
-| Column           | Type       | Description                            |
-
-|------------------|------------|----------------------------------------|
-
-| subscription\_id  | ID         | Unique subscription (primary key)      |
-
-| account\_id       | ID (FK)    | Links to accounts.account\_id           |
-
-| start\_date       | date       | Subscription start                     |
-
-| end\_date         | date       | Nullable for active plans              |
-
-| plan\_tier        | categorical| Plan at time of billing                |
-
-| seats            | integer    | Licensed seats                         |
-
-| mrr\_amount       | currency   | Monthly revenue                        |
-
-| arr\_amount       | currency   | Annual revenue                         |
-
-| is\_trial         | boolean    | Trial status                           |
-
-| upgrade\_flag     | boolean    | Plan upgraded mid-cycle                |
-
-| downgrade\_flag   | boolean    | Plan downgraded mid-cycle              |
-
-| churn\_flag       | boolean    | True if ended                          |
-
-| billing\_frequency| categorical| monthly or annual                      |
-
-| auto\_renew\_flag  | boolean    | 80% true                               |
-
-
-
-\### feature\_usage.csv
-
-| Column           | Type       | Description                            |
-
-|------------------|------------|----------------------------------------|
-
-| usage\_id         | ID         | Unique usage event                     |
-
-| subscription\_id  | ID (FK)    | Links to subscriptions.subscription\_id |
-
-| usage\_date       | date       | Date of usage                          |
-
-| feature\_name     | categorical| From pool of 40 SaaS features          |
-
-| usage\_count      | integer    | Event frequency                        |
-
-| usage\_duration\_secs | integer | Time spent                             |
-
-| error\_count      | integer    | Logged errors                          |
-
-| is\_beta\_feature  | boolean    | 10% flagged as beta                    |
-
-
-
-\### support\_tickets.csv
-
-| Column                  | Type       | Description                          |
-
-|-------------------------|------------|--------------------------------------|
-
-| ticket\_id               | ID         | Unique ticket                        |
-
-| account\_id              | ID (FK)    | Links to accounts.account\_id         |
-
-| submitted\_at            | datetime   | Time opened                          |
-
-| closed\_at               | datetime   | Time resolved                        |
-
-| resolution\_time\_hours   | float      | Duration                             |
-
-| priority                | categorical| low, medium, high, urgent            |
-
-| first\_response\_time\_minutes | integer| Minutes to first response            |
-
-| satisfaction\_score      | integer    | 1–5 (null = no response)             |
-
-| escalation\_flag         | boolean    | True if escalated                    |
-
-
-
-\### churn\_events.csv
-
-| Column              | Type       | Description                           |
-
-|---------------------|------------|---------------------------------------|
-
-| churn\_event\_id      | ID         | Unique churn instance                 |
-
-| account\_id          | ID (FK)    | Links to accounts.account\_id          |
-
-| churn\_date          | date       | When account left                     |
-
-| reason\_code         | categorical| pricing, support, features, etc.      |
-
-| refund\_amount\_usd   | currency   | $0 default, 25% have credit/refund    |
-
-| preceding\_upgrade\_flag| boolean | Had upgrade within 90 days             |
-
-| preceding\_downgrade\_flag| boolean| Had downgrade within 90 days          |
-
-| is\_reactivation     | boolean    | 10% were previously churned           |
-
-| feedback\_text       | string     | Optional customer comment             |
-
-
+### 4. `mlmodel.py` — The Predictive Brain
+The core Machine Learning pipeline where behavioral data meets NLP intelligence.
+* **Engineered Features**: 
+    * **Ticket Intensity**: $\frac{\text{Total Tickets}}{\text{Revenue} + 1}$ — Highlights high-maintenance, low-value accounts.
+    * **Response Delay Ratio**: $\frac{\text{Response Time}}{\text{Resolution Time} + 1}$ — Measures support efficiency relative to resolution.
+* **Imbalance Handling**: Applies **SMOTE** (Synthetic Minority Over-sampling Technique) to ensure the XGBoost model learns patterns from the minority "churner" class.
+* **Algorithm**: Trains an **XGBoost Classifier** and optimizes the decision threshold to 0.20 to maximize recall (catching at-risk customers).
 
 ---
 
-
-
-\## Suggested Projects
-
-
-
-\- Churn prediction using subscriptions + support data
-
-\- Feature adoption tracking during beta phases
-
-\- Support workload forecasting
-
-\- Revenue cohort analysis by referral channel
-
-\- Plan tier upgrade funnel by industry
-
-\- Latency analysis by seat count and plan tier
-
-
-
----
-
-
-
-\## Licensing
-
-
-
-This dataset is fully synthetic and distributed under a permissive MIT-like license.  
-
-You may use or remix it for learning, research, or portfolio purposes, but \*\*you must credit the dataset author: River @ Rivalytics.\*\*
-
-
-
-
+### 5. `app.py` — Real-Time Intelligence Dashboard
+The final application layer built with **Streamlit** for real-time risk assessment and "What-If" analysis.
+* **Live Inference**: Loads `xgb_model.pkl` and `scaler.pkl` to transform user sidebar inputs into instant churn probabilities.
+* **Sensitivity Analysis**: Generates dynamic line charts showing how varying specific metrics (like Response Time or Sentiment) mathematically impacts the churn risk.
+* **Prescriptive AI**: Converts model outputs into human-readable alerts (🔴 High Risk, 🟠 Medium Risk, 🟢 Low Risk) and suggests specific retention actions.
 
