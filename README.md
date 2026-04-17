@@ -1,71 +1,61 @@
-## 🚀 Overview
+# 📊 Customer Experience Intelligence System
+**SaaS Analytics powered by NLP (BERT) + Machine Learning (XGBoost)**
 
-Retention is the lifeblood of SaaS. This project provides a sophisticated pipeline to:
-1.  **Quantify Sentiment**: Use Deep Learning (BERT) to convert messy support ticket text into a numerical "Risk Score."
-2.  **Predict Churn**: Combine behavioral metrics (Response times, Revenue, Ticket load) with sentiment to identify at-risk customers.
-3.  **Prescribe Action**: Provide AI-driven recommendations and "What-If" analysis to help Customer Success teams intervene effectively.
+## 🌟 Project Overview
+The **Customer Experience Intelligence System** is a strategic tool designed to reduce churn for SaaS platforms by bridging the gap between quantitative metrics and qualitative customer sentiment. While traditional models rely solely on usage statistics, this project utilizes **Deep Learning (BERT)** to extract the emotional context from thousands of messy support tickets and feedback logs.
+
+### The Core Problem
+In the SaaS industry, "Silent Churn" occurs when customers are unhappy but don't explicitly say so until it's too late. By the time a customer cancels, the opportunity to retain them has passed. This project aims to identify these customers in real-time by analyzing their language, support intensity, and revenue value.
+
+---
 
 ## 🏗️ System Architecture
+The project is architected into four distinct intelligence layers that transform raw logs into prescriptive actions:
 
-The project is divided into four main layers:
+* **Data Engineering Layer**: Ingests the **RavenStack Suite** (Accounts, Subscriptions, Tickets, Churn, and Usage) and cleans them for high-fidelity modeling.
+* **NLP Intelligence Layer**: Uses **BERT** to detect subtle "at-risk" language and **VADER** to score emotional polarity.
+* **Machine Learning Layer**: Combines behavioral data with NLP scores using **XGBoost** to calculate a precise churn probability.
+* **Application Layer**: A **Streamlit** dashboard that provides Customer Success teams with a "Command Center" for risk assessment and sensitivity analysis.
 
-* **Data Engineering (`datapreprocessing.py`)**: Cleans raw CSV exports and aggregates data at the `account_id` level.
-* **NLP Intelligence (`bertfeaturegen.py` & `nlp_layer.py`)**: 
-    * Fine-tunes a **BERT** model to detect churn signals in text.
-    * Utilizes **VADER** for sentiment polarity and rule-based intent detection.
-* **Machine Learning (`mlmodel.py`)**: 
-    * Features engineered: *Ticket Intensity* and *Response Delay Ratio*.
-    * Uses **SMOTE** to handle class imbalance (churners are typically the minority).
-    * Model: **XGBoost Classifier** with optimized thresholds for high recall.
-* **Dashboard (`app.py`)**: A **Streamlit** application for real-time inference and sensitivity analysis.
+---
 
 ## 🛠️ Tech Stack
-
 * **Core**: Python 3.x
 * **Deep Learning**: PyTorch, HuggingFace Transformers (BERT)
 * **Machine Learning**: XGBoost, Scikit-learn, Imbalanced-learn (SMOTE)
 * **Frontend**: Streamlit
-* **Data Science**: Pandas, NumPy, Joblib
+* **Data Science**: Pandas, NumPy, NLTK, Joblib
+
+---
 
 ## 📂 File-Wise Technical Deep Dive
 
 ### 1. `datapreprocessing.py` — The ETL Pipeline
-This script serves as the **Extract, Transform, Load (ETL)** engine. It handles the structural conversion of raw SaaS logs into a machine-learning-ready format.
-* **Data Aggregation**: Merges disparate CSV files (Accounts, Subscriptions, Tickets, Churn, and Usage) into a single customer-centric dataset.
-* **Text Processing**: Aggregates all historical support ticket text into a single string per account, delimited by `|`.
-* **Metric Calculation**: Computes high-level behavioral features like `avg_resolution_time` and `avg_revenue` (MRR).
-
----
+This script serves as the engine for structural conversion.
+* **Data Aggregation**: Merges relational CSV files into a unified dataset keyed by `account_id`.
+* **Text Processing**: Consolidates historical support ticket text into a single string per account to allow for chronological sentiment analysis.
+* **Metric Calculation**: Computes critical SaaS KPIs like `avg_resolution_time` and `avg_revenue` (MRR).
 
 ### 2. `bertfeaturegen.py` — Deep Learning NLP
-This module utilizes a fine-tuned **BERT (Bidirectional Encoder Representations from Transformers)** model to quantify qualitative feedback.
-* **Model Selection**: Leverages `bert-base-uncased` to classify text into churn-indicative or non-churn-indicative categories.
-* **Probability Generation**: Instead of binary labels, it produces a `bert_score` (a probability float), which serves as a high-signal feature for the final model.
-* **Training Logic**: Implements a PyTorch-based training loop with an `AdamW` optimizer and a custom `DatasetClass` for tokenization.
-
----
+This module fine-tunes a **BERT** (`bert-base-uncased`) model specifically for churn signal detection.
+* **Probability Generation**: Produces a `bert_score` (0.0 to 1.0) representing the mathematical likelihood that a customer's language aligns with historical churn patterns.
+* **Training**: Implements a PyTorch training loop with an `AdamW` optimizer for high-precision text classification.
 
 ### 3. `nlp_layer.py` — Hybrid Sentiment & Intent
-A secondary NLP module that adds rule-based and vector-based signals to the feature set.
-* **VADER Sentiment**: Uses the NLTK `SentimentIntensityAnalyzer` to generate a "compound" score for every customer's aggregated feedback.
-* **Intent Detection**: A keyword-based heuristic engine that tags text with specific categories such as `pricing_issue`, `technical_issue`, or `feature_request`.
-* **BERT Embeddings**: Uses `SentenceTransformer` (`all-MiniLM-L6-v2`) to generate 384-dimensional dense vectors representing the semantic meaning of customer feedback.
-
----
+Adds secondary rule-based and vector-based signals to enrich the feature set.
+* **VADER Sentiment**: Generates a "compound" score for immediate emotional pulse-checking.
+* **Intent Detection**: A keyword engine that categorizes tickets into `pricing_issue`, `technical_issue`, or `feature_request`.
+* **Embeddings**: Uses `SentenceTransformer` to create 384-dimensional vectors for semantic search.
 
 ### 4. `mlmodel.py` — The Predictive Brain
-The core Machine Learning pipeline where behavioral data meets NLP intelligence.
-* **Engineered Features**: 
-    * **Ticket Intensity**: $\frac{\text{Total Tickets}}{\text{Revenue} + 1}$ — Highlights high-maintenance, low-value accounts.
-    * **Response Delay Ratio**: $\frac{\text{Response Time}}{\text{Resolution Time} + 1}$ — Measures support efficiency relative to resolution.
-* **Imbalance Handling**: Applies **SMOTE** (Synthetic Minority Over-sampling Technique) to ensure the XGBoost model learns patterns from the minority "churner" class.
-* **Algorithm**: Trains an **XGBoost Classifier** and optimizes the decision threshold to 0.20 to maximize recall (catching at-risk customers).
-
----
+The core ML pipeline where behavioral data meets NLP intelligence.
+* **Custom Engineering**: 
+    * **Ticket Intensity**: $\frac{\text{Total Tickets}}{\text{Revenue} + 1}$ — Measures the "noise" or maintenance cost of an account relative to its value.
+    * **Response Delay Ratio**: $\frac{\text{Response Time}}{\text{Resolution Time} + 1}$ — Highlights friction in the support experience.
+* **Imbalance Handling**: Applies **SMOTE** to ensure the model effectively learns the patterns of churners, who are typically the minority class.
 
 ### 5. `app.py` — Real-Time Intelligence Dashboard
-The final application layer built with **Streamlit** for real-time risk assessment and "What-If" analysis.
-* **Live Inference**: Loads `xgb_model.pkl` and `scaler.pkl` to transform user sidebar inputs into instant churn probabilities.
-* **Sensitivity Analysis**: Generates dynamic line charts showing how varying specific metrics (like Response Time or Sentiment) mathematically impacts the churn risk.
-* **Prescriptive AI**: Converts model outputs into human-readable alerts (🔴 High Risk, 🟠 Medium Risk, 🟢 Low Risk) and suggests specific retention actions.
-
+The final decision-support layer for real-time risk mitigation.
+* **Live Inference**: Loads `xgb_model.pkl` to convert live sidebar inputs into churn probabilities.
+* **Sensitivity Analysis**: Renders dynamic charts showing how improving metrics (like Response Time) would mathematically reduce risk.
+* **Prescriptive AI**: Generates human-readable alerts (🔴 High Risk) and specific retention recommendations based on "Health Signals".
